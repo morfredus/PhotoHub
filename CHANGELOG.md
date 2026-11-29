@@ -3,6 +3,12 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.22.3] - 2026-11-29
+
+### Changed
+
+- Vendored morfUpdate resynchronised to 0.11.0 (version file only; no behaviour change).
+
 ## [0.22.2] - 2026-11-27
 
 ### Changed
