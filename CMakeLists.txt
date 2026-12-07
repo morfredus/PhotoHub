@@ -17,6 +17,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 
 project(PhotoHub VERSION "${PHOTOHUB_VERSION_FROM_FILE}" LANGUAGES CXX)
 
+# Windows : executable, DLL et tests regroupes dans <build>/app (meme disposition pour tout le parc).
+if(WIN32)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/app")
+endif()
+
 
 # --- Enregistrement des compilations (best-effort) ------------------------
 # Chronometre le vrai travail des compilateurs et signale la duree a
@@ -119,7 +124,7 @@ if(WIN32)
             set(${output} "/${drive}${tail}" PARENT_SCOPE)
         endfunction()
         photohub_msys_path("${CMAKE_SOURCE_DIR}/scripts/windows/deploy-mingw.sh" PHOTOHUB_DEPLOY_SCRIPT)
-        photohub_msys_path("${CMAKE_CURRENT_BINARY_DIR}" PHOTOHUB_TARGET_DIR)
+        photohub_msys_path("${CMAKE_BINARY_DIR}/app" PHOTOHUB_TARGET_DIR)
         # Le preset ne donne que g++.exe : resoudre le binaire reel, puis en
         # deduire mingw*/bin (ldd) et <msys>/usr/bin (bash, grep, awk). Aucun
         # C:/msys64 ni emplacement Qt en dur : une autre machine avec MSYS2
@@ -154,3 +159,18 @@ endif()
 
 # Signale la duree de compile a morfAnalytics apres le lien de l'executable.
 morf_record_target_build(PhotoHub "PhotoHub")
+
+# Windows : les tests (QT_QPA_PLATFORM=offscreen) exigent le plugin qoffscreen a cote des DLL ;
+# windeployqt ne deploie que qwindows. Sans lui Qt ouvre une boite d'erreur modale.
+if(WIN32)
+    find_file(PH_QOFFSCREEN qoffscreen.dll
+        HINTS "${Qt6_DIR}/../../../share/qt6/plugins/platforms"
+              "${Qt6_DIR}/../../../plugins/platforms"
+              "$ENV{QT_ROOT}/share/qt6/plugins/platforms"
+        NO_DEFAULT_PATH)
+    if(PH_QOFFSCREEN)
+        add_custom_target(photohub_offscreen ALL
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PH_QOFFSCREEN}"
+                "${CMAKE_BINARY_DIR}/app/platforms/qoffscreen.dll")
+    endif()
+endif()

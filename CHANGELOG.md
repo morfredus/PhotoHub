@@ -3,6 +3,19 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.22.6] - 2026-12-07
+
+### Fixed
+
+- CI workflows regenerated: they now run on a push to any branch (dev, feature, merge into main) and on a v* tag whose commit has no successful run yet, and the packages of a release are downloaded from that run, never built locally.
+
+## [0.22.5] - 2026-12-07
+
+### Changed
+
+- Windows local builds put the executable, its DLLs and the tests in `<build>/app` (same layout as Ant Renamer Qt and LanAtlas). `package-win.ps1` and the CI workflows read from there.
+- The `qoffscreen` Qt plugin is copied to `<build>/app/platforms` at build time so offscreen tests run without a modal "no platform plugin" dialog.
+
 ## [0.22.4] - 2026-12-01
 
 ### Changed
