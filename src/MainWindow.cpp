@@ -241,9 +241,12 @@ void MainWindow::buildUi() {
     m_foldersTable->setHorizontalHeaderLabels(
         {QStringLiteral("Dossier"), QStringLiteral("État"), QStringLiteral("Support / Analyses")});
     m_foldersTable->horizontalHeader()->setStretchLastSection(false);
-    m_foldersTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    m_foldersTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    m_foldersTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    // Interactive : colonnes redimensionnables à la souris ; la dernière absorbe l'espace restant.
+    // Largeurs initiales explicites (ResizeToContents tronquait « État »).
+    m_foldersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    m_foldersTable->horizontalHeader()->setStretchLastSection(true);
+    m_foldersTable->setColumnWidth(0, 420);
+    m_foldersTable->setColumnWidth(1, 110);
     m_foldersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_foldersTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_foldersTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -1178,6 +1181,7 @@ void MainWindow::onSourceSelected(int index) {
         updateLibraryPanel();
     }, this);
     m_connLabel->setText(QStringLiteral("Connecté à %1").arg(m_sourceCombo->itemText(index)));
+    statusBar()->clearMessage();   // le message « Recherche de morfPhoto… » n'a plus lieu d'être
     m_contextsBtn->setEnabled(true);
     m_client->refreshAll();
     checkSourcesHealth();
@@ -1354,8 +1358,19 @@ void MainWindow::onIndexStatus(const QJsonObject& status) {
         QString txt = QStringLiteral("Indexation…");
         if (folderNo > 0)
             txt += QStringLiteral(" dossier %1/%2").arg(folderNo).arg(foldersTotal);
-        txt += QStringLiteral(" · %1 fichiers examinés")
-                   .arg(QLocale().toString(filesSeen));
+        // « X / N photos traitées » : un compteur chiffré évite l'effet « bloqué à 99 % »
+        // quand les derniers fichiers (nouveaux, lus en entier sur le réseau) sont lents.
+        // Tant que le total n'est pas final (parcours en cours), il est précédé de « ~ ».
+        const qint64 filesTotal = static_cast<qint64>(
+            prog.value(QStringLiteral("files_total")).toDouble());
+        const bool totalFinal = prog.value(QStringLiteral("files_total_final")).toBool();
+        if (filesTotal > 0) {
+            txt += QStringLiteral(" · %1 / %2%3 photos traitées")
+                       .arg(QLocale().toString(filesSeen), totalFinal ? QString() : QStringLiteral("~"),
+                            QLocale().toString(filesTotal));
+        } else {
+            txt += QStringLiteral(" · %1 photos traitées").arg(QLocale().toString(filesSeen));
+        }
         m_indexLabel->setText(txt);
 
         m_progress->setTextVisible(true);

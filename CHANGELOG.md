@@ -3,6 +3,19 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.22.8] - 2026-12-10
+
+### Changed
+
+- Indexing progress now shows a numeric counter "X / N photos processed" (N prefixed with "~" while the total is not final), so the last slow files over the network no longer look like a freeze at 99%.
+
+## [0.22.7] - 2026-12-10
+
+### Fixed
+
+- Watched folders table: columns are now resizable with the mouse, and the "State" column no longer gets truncated (explicit initial widths, last column stretches).
+- Status bar: the "Searching for morfPhoto on the network..." message is cleared once a morfPhoto is connected.
+
 ## [0.22.6] - 2026-12-07
 
 ### Fixed
