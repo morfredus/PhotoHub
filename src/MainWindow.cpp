@@ -14,6 +14,7 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QTableWidget>
+#include <QScrollArea>
 #include <QHeaderView>
 #include <QPushButton>
 #include <QProgressBar>
@@ -252,6 +253,7 @@ void MainWindow::buildUi() {
     m_foldersTable->horizontalHeader()->setStretchLastSection(true);
     m_foldersTable->setColumnWidth(0, 420);
     m_foldersTable->setColumnWidth(1, 110);
+    m_foldersTable->setMinimumHeight(150);   // reste utilisable quand la fenetre est basse
     m_foldersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_foldersTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_foldersTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -311,7 +313,16 @@ void MainWindow::buildUi() {
     connect(m_indexIncrBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("incremental")); });
     connect(m_indexFullBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("full")); });
 
-    setCentralWidget(central);
+    // Contenu dans une zone defilante : sur un ecran bas (portable, mise a l'echelle 125 %), la
+    // fenetre ne peut pas atteindre la hauteur voulue par tous les blocs. Sans defilement, la
+    // mise en page ecrase les blocs sous leur hauteur minimale et leurs elements se
+    // chevauchent (pied de page des sidecars par-dessus la table). Avec, la fenetre peut
+    // etre plus basse que le contenu : une barre de defilement apparait, rien ne se chevauche.
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(central);
+    setCentralWidget(scroll);
     statusBar()->showMessage(QStringLiteral("Recherche de morfPhoto sur le réseau…"));
 }
 
@@ -1361,11 +1372,20 @@ static bool revealInFileManager(const QString& nativePath) {
 
 void MainWindow::showUnreadableSidecarsDialog() {
     m_client->fetchUnreadableSidecars([this](const QJsonObject& r) {
+        // Objet vide = la requete a echoue : le service morfPhoto ne connait pas encore cette
+        // liste (route ajoutee en 0.25.0). Distinct d'une liste vide (reponse 200 sans element).
+        if (!r.contains(QStringLiteral("items"))) {
+            QMessageBox::information(this, QStringLiteral("Sidecars illisibles"),
+                QStringLiteral("La liste détaillée n'est pas disponible.\n\n"
+                               "PhotoHub est à jour, mais le service morfPhoto auquel il est connecté "
+                               "(%1) ne propose pas encore cette fonction : il faut le mettre à jour "
+                               "en version 0.25.0 ou plus.").arg(m_sourceCombo->currentText()));
+            return;
+        }
         const QJsonArray items = r.value(QStringLiteral("items")).toArray();
         if (items.isEmpty()) {
             QMessageBox::information(this, QStringLiteral("Sidecars illisibles"),
-                QStringLiteral("Aucun sidecar illisible à afficher (liste indisponible : morfPhoto "
-                               "plus ancien que 0.25.0 ?)."));
+                QStringLiteral("Aucun sidecar illisible actuellement."));
             return;
         }
         auto* dlg = new QDialog(this);

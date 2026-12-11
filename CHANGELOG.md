@@ -3,6 +3,13 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.23.1] - 2026-12-11
+
+### Fixed
+
+- Main window: the content now sits in a scroll area. On a low screen (laptop, 125% scaling) the window cannot reach the height all the blocks ask for, and the layout squeezed them below their minimum height, so the footer of the Sidecars panel overlapped its table. The window can now be lower than its content and scrolls instead; the folders table keeps a usable minimum height.
+- Unreadable sidecars window: when the list is unavailable, the message now says plainly that PhotoHub is up to date but the connected morfPhoto service must be updated to 0.25.0 or later, instead of a vague "list unavailable". An empty list and a failed request are now told apart.
+
 ## [0.23.0] - 2026-12-11
 
 ### Added
