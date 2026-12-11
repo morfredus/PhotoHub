@@ -248,6 +248,15 @@ void MainWindow::buildUi() {
     // --- Dossiers ---
     auto* folders = new QWidget;
     auto* fLayout = new QVBoxLayout(folders);
+    // Alerte sidecar : visible seulement s'il y a un probleme, un clic mene a l'onglet Sidecars.
+    m_folderAlert = new QLabel;
+    m_folderAlert->setTextFormat(Qt::RichText);
+    m_folderAlert->setWordWrap(true);
+    m_folderAlert->setVisible(false);
+    fLayout->addWidget(m_folderAlert);
+    connect(m_folderAlert, &QLabel::linkActivated, this, [this](const QString&) {
+        m_tabs->setCurrentIndex(m_tabs->indexOf(m_libBox));
+    });
     m_foldersTable = new QTableWidget(0, 3);
     m_foldersTable->setHorizontalHeaderLabels(
         {QStringLiteral("Dossier"), QStringLiteral("État"), QStringLiteral("Support / Analyses")});
@@ -336,7 +345,11 @@ void MainWindow::setLibraryTabVisible(bool visible) {
     const int idx = m_tabs->indexOf(m_libBox);
     if (idx < 0 || m_tabs->isTabVisible(idx) == visible)
         return;
+    // Faire apparaitre l'onglet ne doit pas voler la selection (Qt peut basculer dessus).
+    QWidget* keep = m_tabs->currentWidget();
     m_tabs->setTabVisible(idx, visible);
+    if (visible && keep && keep != m_libBox)
+        m_tabs->setCurrentWidget(keep);
     if (!visible && m_tabs->currentIndex() == idx)
         m_tabs->setCurrentIndex(m_tabs->indexOf(m_foldersTable->parentWidget()));
 }
@@ -1346,6 +1359,7 @@ void MainWindow::updateLibraryPanel() {
     // morfPhoto sans bloc `library` (version anterieure a 0.19.0) : rien a montrer.
     if (!m_libHasBlock) {
         setLibraryTabVisible(false);
+        m_folderAlert->setVisible(false);
         return;
     }
     setLibraryTabVisible(true);
@@ -1403,6 +1417,12 @@ void MainWindow::updateLibraryPanel() {
         // Lien cliquable (couleur explicite : le style de lien par defaut jure sur fond sombre).
         foot << QStringLiteral("<a href=\"unreadable\" style=\"color:#e0a030\">%1 sidecar%2 illisible%2</a>")
                     .arg(unreadable).arg(unreadable > 1 ? QStringLiteral("s") : QString());
+    // Meme constat repris en tete de l'onglet Dossiers : on n'a pas a ouvrir Sidecars pour le voir.
+    m_folderAlert->setVisible(unreadable > 0);
+    if (unreadable > 0)
+        m_folderAlert->setText(QStringLiteral(
+            "<a href=\"sidecars\" style=\"color:#e0a030\">&#9888; %1 sidecar%2 illisible%2 : voir l'onglet Sidecars</a>")
+                .arg(unreadable).arg(unreadable > 1 ? QStringLiteral("s") : QString()));
     m_libFooter->setVisible(!foot.isEmpty());
     m_libFooter->setText(foot.join(QStringLiteral("  ·  ")));
     m_libFooter->setStyleSheet(unreadable > 0 ? QStringLiteral("color:#e0a030") : QStringLiteral("color:#99a1ad"));

@@ -119,6 +119,7 @@ private:
     // de source et a la fin de chaque indexation).
     QWidget*      m_libBox = nullptr;       // page de l'onglet Sidecars
     QTabWidget*   m_tabs = nullptr;         // Sidecars | Dossiers surveillés
+    QLabel*       m_folderAlert = nullptr;  // alerte sidecar en haut de l'onglet Dossiers (lien vers Sidecars)
     QToolButton*  m_exitBtn = nullptr;      // Quitter, en haut a droite de la barre de menu
     QIcon makeExitIcon() const;
     void setLibraryTabVisible(bool visible);

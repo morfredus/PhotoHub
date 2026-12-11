@@ -3,6 +3,16 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.24.1] - 2026-12-11
+
+### Added
+
+- Watched folders tab: when the library reports unreadable sidecars, an alert line at the top ("N unreadable sidecars: see the Sidecars tab") shows up; a click opens the Sidecars tab. It hides when there is no problem or when the library is off.
+
+### Fixed
+
+- The Sidecars tab appearing (once morfPhoto reports the library) no longer steals the selection from the tab the user is on.
+
 ## [0.24.0] - 2026-12-11
 
 ### Changed
