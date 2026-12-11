@@ -121,6 +121,13 @@ void MorfPhotoClient::fetchLibrarySidecars(std::function<void(const QJsonObject&
     }, 15000, true, ctx);
 }
 
+void MorfPhotoClient::fetchUnreadableSidecars(std::function<void(const QJsonObject&)> cb, const QObject* ctx) {
+    send("GET", QStringLiteral("/api/v1/library/sidecars/unreadable?limit=2000"), {},
+         [cb](int s, const QJsonDocument& d) {
+        if (cb) cb(s == 200 ? d.object() : QJsonObject{});
+    }, 15000, true, ctx);
+}
+
 void MorfPhotoClient::fetchSources(std::function<void(const QJsonArray&)> cb) {
     // Le serveur sonde chaque montage avec un delai borne : prevoir large, en silence
     // (c'est une verification de fond, pas une action de l'utilisateur).

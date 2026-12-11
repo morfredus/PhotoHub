@@ -68,6 +68,7 @@ add_executable(PhotoHub WIN32
     src/MorfPhotoClient.h
     src/ApiKeyStore.h
     src/PsQuote.h
+    src/PathMap.h
     src/ContextDialog.h
     src/NetworkAccessWizard.h
     ${APP_RESOURCES}

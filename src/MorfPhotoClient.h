@@ -77,6 +77,10 @@ public:
     // avec et sans sidecar, sidecars illisibles. Objet vide si la bibliotheque est eteinte ou
     // le morfPhoto trop ancien : ce n'est jamais une erreur a montrer.
     void fetchLibrarySidecars(std::function<void(const QJsonObject&)> cb, const QObject* ctx = nullptr);
+    // Liste des sidecars illisibles (GET /api/v1/library/sidecars/unreadable, morfPhoto 0.25.0+) :
+    // {total, truncated, items:[{sidecar_name, sidecar_path, photo_path}]}. Objet vide si
+    // le morfPhoto est trop ancien ou la bibliotheque eteinte.
+    void fetchUnreadableSidecars(std::function<void(const QJsonObject&)> cb, const QObject* ctx = nullptr);
     void fetchSources(std::function<void(const QJsonArray& items)> cb);
 
     // Controle le helper privilegie cote serveur avant d'envoyer identifiants.

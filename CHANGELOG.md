@@ -3,7 +3,14 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [0.22.9] - 2026-12-11
+## [0.23.0] - 2026-12-11
+
+### Added
+
+- The "unreadable sidecars" warning of the Sidecars panel is now a link. It opens a window listing every unreadable sidecar with its local path. Double click shows the file in the file manager (Explorer with the file selected on Windows, the containing folder via the default file manager on Linux); right click copies the local or the server path, or opens it. Requires morfPhoto 0.25.0 or later.
+- The local path is derived from the path mappings (reverse of the local-to-server mapping, most specific root first, folder boundary respected, native separators). Without a mapping, the server path is shown as is and a hint points to the mapping dialog. Covered by native tests.
+
+ - 2026-12-11
 
 ### Fixed
 

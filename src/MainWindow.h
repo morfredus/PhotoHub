@@ -65,6 +65,7 @@ private slots:
     void removeFolderClicked();
     void editMediaClicked();                 // Support amovible : drapeau + libellé de volume
     void toggleAnalyticsExclusionClicked();  // Exclure / réintégrer des analyses
+    void showUnreadableSidecarsDialog();     // Liste des sidecars illisibles (clic sur l'avertissement)
     void showPurgeDialog();                  // Supprimer des données (définitif, sélectif ou total)
     void showRemovedFoldersDialog();         // Fichier > Dossiers retirés...
     void openAnalyticsClicked();

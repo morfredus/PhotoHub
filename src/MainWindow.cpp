@@ -54,6 +54,7 @@
 #include <QProcess>
 #include <QTemporaryFile>
 #include "PsQuote.h"
+#include "PathMap.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QPlainTextEdit>
@@ -229,7 +230,11 @@ void MainWindow::buildUi() {
     libLayout->addWidget(m_libTable);
     m_libFooter = new QLabel;
     m_libFooter->setWordWrap(true);
+    m_libFooter->setTextFormat(Qt::RichText);   // le compte de sidecars illisibles est un lien
     m_libFooter->setStyleSheet(QStringLiteral("color:#99a1ad"));
+    connect(m_libFooter, &QLabel::linkActivated, this, [this](const QString&) {
+        showUnreadableSidecarsDialog();
+    });
     libLayout->addWidget(m_libFooter);
     m_libBox->setVisible(false);
     root->addWidget(m_libBox);
@@ -1323,10 +1328,121 @@ void MainWindow::updateLibraryPanel() {
         foot << QStringLiteral("%1 sans sidecar").arg(QLocale().toString(m_libDetail.value(QStringLiteral("without_sidecar")).toInt()));
     const int unreadable = m_libDetail.value(QStringLiteral("unreadable")).toInt();
     if (unreadable > 0)
-        foot << QStringLiteral("%1 sidecar%2 illisible%2").arg(unreadable).arg(unreadable > 1 ? QStringLiteral("s") : QString());
+        // Lien cliquable (couleur explicite : le style de lien par defaut jure sur fond sombre).
+        foot << QStringLiteral("<a href=\"unreadable\" style=\"color:#e0a030\">%1 sidecar%2 illisible%2</a>")
+                    .arg(unreadable).arg(unreadable > 1 ? QStringLiteral("s") : QString());
     m_libFooter->setVisible(!foot.isEmpty());
     m_libFooter->setText(foot.join(QStringLiteral("  ·  ")));
     m_libFooter->setStyleSheet(unreadable > 0 ? QStringLiteral("color:#e0a030") : QStringLiteral("color:#99a1ad"));
+}
+
+// Montre un fichier dans le gestionnaire de fichiers du systeme. Windows : Explorateur avec le
+// fichier selectionne (/select, en argument natif : QProcess ne doit pas re-echapper les
+// guillemets). Linux : pas de commande portable pour selectionner un fichier, on ouvre son
+// dossier avec le gestionnaire par defaut (xdg-open via QDesktopServices). Rend false si ni le
+// fichier ni son dossier n'existent sur cette machine.
+static bool revealInFileManager(const QString& nativePath) {
+    const QFileInfo fi(nativePath);
+    if (!fi.exists() && !fi.dir().exists())
+        return false;
+#if defined(Q_OS_WIN)
+    if (fi.exists()) {
+        QProcess p;
+        p.setProgram(QStringLiteral("explorer.exe"));
+        p.setNativeArguments(QStringLiteral("/select,\"%1\"").arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
+        return p.startDetached();
+    }
+#elif defined(Q_OS_MACOS)
+    if (fi.exists())
+        return QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-R"), fi.absoluteFilePath()});
+#endif
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(fi.exists() ? fi.absolutePath() : fi.dir().absolutePath()));
+}
+
+void MainWindow::showUnreadableSidecarsDialog() {
+    m_client->fetchUnreadableSidecars([this](const QJsonObject& r) {
+        const QJsonArray items = r.value(QStringLiteral("items")).toArray();
+        if (items.isEmpty()) {
+            QMessageBox::information(this, QStringLiteral("Sidecars illisibles"),
+                QStringLiteral("Aucun sidecar illisible à afficher (liste indisponible : morfPhoto "
+                               "plus ancien que 0.25.0 ?)."));
+            return;
+        }
+        auto* dlg = new QDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setWindowTitle(QStringLiteral("Sidecars illisibles"));
+        dlg->resize(860, 440);
+        auto* lay = new QVBoxLayout(dlg);
+        const int total = r.value(QStringLiteral("total")).toInt(items.size());
+        QString head = QStringLiteral("%1 sidecar(s) illisible(s)").arg(total);
+        if (r.value(QStringLiteral("truncated")).toBool())
+            head += QStringLiteral(" (les %1 premiers affichés)").arg(items.size());
+        auto* hint = new QLabel(head + QStringLiteral(". Double-clic : ouvrir dans l'explorateur. "
+                                                       "Clic droit : copier le chemin."));
+        hint->setWordWrap(true);
+        lay->addWidget(hint);
+
+        auto* table = new QTableWidget(items.size(), 2, dlg);
+        table->setHorizontalHeaderLabels({QStringLiteral("Sidecar"), QStringLiteral("Chemin local")});
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+        table->horizontalHeader()->setStretchLastSection(true);
+        table->setColumnWidth(0, 240);
+        table->verticalHeader()->setVisible(false);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        table->setSelectionBehavior(QAbstractItemView::SelectRows);
+        table->setSelectionMode(QAbstractItemView::SingleSelection);
+        table->setContextMenuPolicy(Qt::CustomContextMenu);
+        for (int i = 0; i < items.size(); ++i) {
+            const QJsonObject o = items[i].toObject();
+            const QString server = o.value(QStringLiteral("sidecar_path")).toString();
+            // Chemin local d'apres les mappages ; sans mappage, le chemin serveur tel quel
+            // (juste si PhotoHub tourne sur la meme machine que morfPhoto).
+            QString local = photohub::serverToLocalPath(m_pathMappings, server);
+            const bool mapped = !local.isEmpty();
+            if (!mapped)
+                local = QDir::toNativeSeparators(server);
+            auto* name = new QTableWidgetItem(o.value(QStringLiteral("sidecar_name")).toString());
+            auto* path = new QTableWidgetItem(local);
+            path->setData(Qt::UserRole, server);          // chemin serveur d'origine
+            path->setToolTip(mapped ? local : QStringLiteral("%1\n(aucun mappage ne couvre ce chemin : "
+                                                              "voir Fichier > Mappage de chemins)").arg(server));
+            table->setItem(i, 0, name);
+            table->setItem(i, 1, path);
+        }
+        lay->addWidget(table, 1);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dlg);
+        connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::close);
+        lay->addWidget(buttons);
+
+        auto localAt = [table](int row) {
+            return table->item(row, 1) ? table->item(row, 1)->text() : QString();
+        };
+        auto reveal = [this, localAt](int row) {
+            if (row < 0) return;
+            if (!revealInFileManager(localAt(row)))
+                statusBar()->showMessage(QStringLiteral("Chemin introuvable sur cette machine : configurer "
+                                                        "le mappage (Fichier > Mappage de chemins)."), 6000);
+        };
+        connect(table, &QTableWidget::cellDoubleClicked, dlg, [reveal](int row, int) { reveal(row); });
+        connect(table, &QTableWidget::customContextMenuRequested, dlg, [this, table, localAt, reveal](const QPoint& pos) {
+            const int row = table->rowAt(pos.y());
+            if (row < 0) return;
+            table->selectRow(row);
+            QMenu menu(table);
+            QAction* copyLocal  = menu.addAction(QStringLiteral("Copier le chemin local"));
+            QAction* copyServer = menu.addAction(QStringLiteral("Copier le chemin serveur"));
+            menu.addSeparator();
+            QAction* open = menu.addAction(QStringLiteral("Ouvrir dans l'explorateur"));
+            QAction* chosen = menu.exec(table->viewport()->mapToGlobal(pos));
+            if (chosen == copyLocal)
+                QGuiApplication::clipboard()->setText(localAt(row));
+            else if (chosen == copyServer)
+                QGuiApplication::clipboard()->setText(table->item(row, 1)->data(Qt::UserRole).toString());
+            else if (chosen == open)
+                reveal(row);
+        });
+        dlg->show();
+    }, this);
 }
 
 void MainWindow::onIndexStatus(const QJsonObject& status) {
