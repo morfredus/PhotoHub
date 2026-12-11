@@ -3,6 +3,12 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.22.9] - 2026-12-11
+
+### Fixed
+
+- Sidecars panel: the providers table was sized too short (default row height, header not yet laid out), so its last row slid under the footer line ("X without sidecar / Y unreadable sidecars"). The height is now computed from the real row heights and the header size hint.
+
 ## [0.22.8] - 2026-12-10
 
 ### Changed

@@ -1308,8 +1308,13 @@ void MainWindow::updateLibraryPanel() {
         m_libTable->setItem(i, 1, count);
     }
     // Hauteur au plus juste : la table ne doit pas pousser les dossiers hors de la fenetre.
-    const int rowH = m_libTable->verticalHeader()->defaultSectionSize();
-    m_libTable->setFixedHeight(m_libTable->horizontalHeader()->height() + rowH * qMax(1, providers.size())
+    // Hauteurs REELLES (lignes ajustees au contenu, en-tete par son sizeHint) : le calcul
+    // avec defaultSectionSize() ignorait la hauteur effective des lignes et l'en-tete pas
+    // encore affiche (0), d'ou une table trop courte qui passait sous le pied de page.
+    m_libTable->resizeRowsToContents();
+    m_libTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_libTable->setFixedHeight(m_libTable->horizontalHeader()->sizeHint().height()
+                               + m_libTable->verticalHeader()->length()
                                + 2 * m_libTable->frameWidth() + 4);
 
     // Detail du rapport : photos sans sidecar, sidecars illisibles.
