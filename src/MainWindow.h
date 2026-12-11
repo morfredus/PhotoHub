@@ -11,11 +11,14 @@
 #include <QPair>
 #include <QList>
 #include <QString>
+#include <QIcon>
 
 class QComboBox;
 class QLabel;
 class QTableWidget;
 class QGroupBox;
+class QTabWidget;
+class QToolButton;
 class QPushButton;
 class QProgressBar;
 class QTimer;
@@ -114,7 +117,12 @@ private:
     // Panneau « Sidecars » : alimente par le bloc `library` de /index/status (gratuit, a
     // chaque rafraichissement) et par le rapport /library/sidecars (une fois par selection
     // de source et a la fin de chaque indexation).
-    QGroupBox*    m_libBox = nullptr;
+    QWidget*      m_libBox = nullptr;       // page de l'onglet Sidecars
+    QTabWidget*   m_tabs = nullptr;         // Sidecars | Dossiers surveillés
+    QToolButton*  m_exitBtn = nullptr;      // Quitter, en haut a droite de la barre de menu
+    QIcon makeExitIcon() const;
+    void setLibraryTabVisible(bool visible);
+    void changeEvent(QEvent* e) override;   // icone Quitter : suit le theme clair/sombre
     QLabel*       m_libSummary = nullptr;
     QTableWidget* m_libTable = nullptr;
     QLabel*       m_libFooter = nullptr;

@@ -3,6 +3,17 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.24.0] - 2026-12-11
+
+### Changed
+
+- The window is organised in two tabs, **Sidecars** and **Watched folders**, both selectable at once; the Sidecars tab only appears when morfPhoto reads the library. The library figures stay at the top and the indexing block at the bottom of the window. The tab content absorbs the missing height on a low screen, so nothing overlaps any more; this replaces the scroll area of 0.23.1.
+- Table columns (providers, watched folders) resize with the mouse; a double click on a column separator fits the column to its content (native Qt behaviour in interactive mode). The last column takes the remaining width.
+
+### Added
+
+- A **Quit** button at the top right of the menu bar, drawn like the one of Ant Renamer Qt (door post in the text colour, red arrow, red frame on hover). The icon is drawn in code and follows the light or dark theme.
+
 ## [0.23.1] - 2026-12-11
 
 ### Fixed

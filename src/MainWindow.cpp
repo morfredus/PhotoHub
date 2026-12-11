@@ -14,7 +14,10 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QTableWidget>
-#include <QScrollArea>
+#include <QTabWidget>
+#include <QToolButton>
+#include <QPainter>
+#include <QPolygonF>
 #include <QHeaderView>
 #include <QPushButton>
 #include <QProgressBar>
@@ -215,19 +218,22 @@ void MainWindow::buildUi() {
     // --- Sidecars (bibliotheque de morfPhoto) : montre ce que les logiciels photo ont
     // laisse a cote des images, sans rien analyser. L'exploration est le travail de
     // morfAnalytics. Masque tant que le morfPhoto ne parle pas de bibliotheque. ---
-    m_libBox = new QGroupBox(QStringLiteral("Sidecars"));
+    m_libBox = new QWidget;
     auto* libLayout = new QVBoxLayout(m_libBox);
     m_libSummary = new QLabel;
     m_libSummary->setWordWrap(true);
     libLayout->addWidget(m_libSummary);
     m_libTable = new QTableWidget(0, 2);
     m_libTable->setHorizontalHeaderLabels({QStringLiteral("Logiciel"), QStringLiteral("Photos")});
-    m_libTable->horizontalHeader()->setStretchLastSection(false);
-    m_libTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    m_libTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    // Colonnes a la souris ; double-clic sur un separateur = largeur du contenu (comportement
+    // natif de QTableView avec le mode Interactive). La derniere colonne absorbe le reste.
+    m_libTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    m_libTable->horizontalHeader()->setStretchLastSection(true);
+    m_libTable->setColumnWidth(0, 420);
     m_libTable->verticalHeader()->setVisible(false);
     m_libTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_libTable->setSelectionMode(QAbstractItemView::NoSelection);
+    m_libTable->setMinimumHeight(90);
     libLayout->addWidget(m_libTable);
     m_libFooter = new QLabel;
     m_libFooter->setWordWrap(true);
@@ -237,23 +243,23 @@ void MainWindow::buildUi() {
         showUnreadableSidecarsDialog();
     });
     libLayout->addWidget(m_libFooter);
-    m_libBox->setVisible(false);
-    root->addWidget(m_libBox);
+    libLayout->addStretch(1);   // le tableau garde sa hauteur naturelle, le reste de l'onglet reste vide
 
     // --- Dossiers ---
-    auto* folders = new QGroupBox(QStringLiteral("Dossiers surveillés"));
+    auto* folders = new QWidget;
     auto* fLayout = new QVBoxLayout(folders);
     m_foldersTable = new QTableWidget(0, 3);
     m_foldersTable->setHorizontalHeaderLabels(
         {QStringLiteral("Dossier"), QStringLiteral("État"), QStringLiteral("Support / Analyses")});
     m_foldersTable->horizontalHeader()->setStretchLastSection(false);
-    // Interactive : colonnes redimensionnables à la souris ; la dernière absorbe l'espace restant.
-    // Largeurs initiales explicites (ResizeToContents tronquait « État »).
+    // Interactive : colonnes redimensionnables à la souris, double-clic sur un séparateur =
+    // largeur du contenu ; la dernière absorbe l'espace restant. Largeurs initiales explicites
+    // (ResizeToContents tronquait « État »).
     m_foldersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_foldersTable->horizontalHeader()->setStretchLastSection(true);
     m_foldersTable->setColumnWidth(0, 420);
     m_foldersTable->setColumnWidth(1, 110);
-    m_foldersTable->setMinimumHeight(150);   // reste utilisable quand la fenetre est basse
+    m_foldersTable->setMinimumHeight(120);   // reste utilisable quand la fenetre est basse
     m_foldersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_foldersTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_foldersTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -277,7 +283,14 @@ void MainWindow::buildUi() {
     m_rootsLabel->setWordWrap(true);
     m_rootsLabel->setStyleSheet(QStringLiteral("color:#99a1ad"));
     fLayout->addWidget(m_rootsLabel);
-    root->addWidget(folders, 1);
+
+    // --- Onglets : Sidecars | Dossiers surveillés (les deux selectionnables d'un clic) ---
+    m_tabs = new QTabWidget;
+    m_tabs->addTab(m_libBox, QStringLiteral("Sidecars"));
+    m_tabs->addTab(folders, QStringLiteral("Dossiers surveillés"));
+    m_tabs->setCurrentIndex(1);            // le travail courant : les dossiers
+    setLibraryTabVisible(false);           // Sidecars n'apparait que si morfPhoto lit la bibliotheque
+    root->addWidget(m_tabs, 1);
     connect(m_addBtn, &QPushButton::clicked, this, &MainWindow::addFolderClicked);
     connect(m_toggleBtn, &QPushButton::clicked, this, &MainWindow::toggleFolderClicked);
     connect(m_mediaBtn, &QPushButton::clicked, this, &MainWindow::editMediaClicked);
@@ -313,17 +326,46 @@ void MainWindow::buildUi() {
     connect(m_indexIncrBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("incremental")); });
     connect(m_indexFullBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("full")); });
 
-    // Contenu dans une zone defilante : sur un ecran bas (portable, mise a l'echelle 125 %), la
-    // fenetre ne peut pas atteindre la hauteur voulue par tous les blocs. Sans defilement, la
-    // mise en page ecrase les blocs sous leur hauteur minimale et leurs elements se
-    // chevauchent (pied de page des sidecars par-dessus la table). Avec, la fenetre peut
-    // etre plus basse que le contenu : une barre de defilement apparait, rien ne se chevauche.
-    auto* scroll = new QScrollArea(this);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidget(central);
-    setCentralWidget(scroll);
+    setCentralWidget(central);
     statusBar()->showMessage(QStringLiteral("Recherche de morfPhoto sur le réseau…"));
+}
+
+// Onglet Sidecars montre/masque selon que morfPhoto lit la bibliotheque. Si l'onglet courant
+// disparait, basculer sur Dossiers.
+void MainWindow::setLibraryTabVisible(bool visible) {
+    const int idx = m_tabs->indexOf(m_libBox);
+    if (idx < 0 || m_tabs->isTabVisible(idx) == visible)
+        return;
+    m_tabs->setTabVisible(idx, visible);
+    if (!visible && m_tabs->currentIndex() == idx)
+        m_tabs->setCurrentIndex(m_tabs->indexOf(m_foldersTable->parentWidget()));
+}
+
+// Icone « Quitter » dessinee en code, dans le style d'Ant Renamer Qt : un montant de porte
+// (couleur du texte) et une fleche rouge qui en sort. Dessinee a 4x puis reduite par Qt :
+// nette a toutes les echelles d'ecran, et suit la couleur du theme.
+QIcon MainWindow::makeExitIcon() const {
+    constexpr int px = 96;
+    QPixmap pm(px, px);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(px / 24.0, px / 24.0);
+    const QColor fg = palette().color(QPalette::ButtonText);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(fg, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPolyline(QPolygonF({{10, 4}, {5, 4}, {5, 20}, {10, 20}}));
+    p.setPen(QPen(QColor(0xe0, 0x4f, 0x45), 1.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawLine(QPointF(10, 12), QPointF(20, 12));
+    p.drawPolyline(QPolygonF({{16, 8}, {20, 12}, {16, 16}}));
+    p.end();
+    return QIcon(pm);
+}
+
+void MainWindow::changeEvent(QEvent* e) {
+    QMainWindow::changeEvent(e);
+    if (m_exitBtn && (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange))
+        m_exitBtn->setIcon(makeExitIcon());
 }
 
 void MainWindow::buildMenu() {
@@ -341,6 +383,23 @@ void MainWindow::buildMenu() {
     QAction* quitter = fichier->addAction(QStringLiteral("Quitter"));
     quitter->setShortcut(QKeySequence::Quit);
     connect(quitter, &QAction::triggered, qApp, &QApplication::quit);
+
+    // Bouton Quitter en haut a droite, comme la barre d'outils d'Ant Renamer Qt : icone +
+    // texte, plat, il s'encadre en rouge au survol.
+    m_exitBtn = new QToolButton(this);
+    m_exitBtn->setAutoRaise(true);
+    m_exitBtn->setIcon(makeExitIcon());
+    m_exitBtn->setIconSize(QSize(18, 18));
+    m_exitBtn->setText(QStringLiteral("Quitter"));
+    m_exitBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_exitBtn->setToolTip(QStringLiteral("Quitter PhotoHub"));
+    m_exitBtn->setCursor(Qt::PointingHandCursor);
+    m_exitBtn->setStyleSheet(QStringLiteral(
+        "QToolButton { border:1px solid transparent; border-radius:4px; padding:3px 10px; margin:2px 6px 2px 0; }"
+        "QToolButton:hover { background:rgba(224,79,69,38); border-color:#e04f45; }"
+        "QToolButton:pressed { background:rgba(224,79,69,80); }"));
+    connect(m_exitBtn, &QToolButton::clicked, qApp, &QApplication::quit);
+    menuBar()->setCornerWidget(m_exitBtn, Qt::TopRightCorner);
 
     QMenu* aide = menuBar()->addMenu(QStringLiteral("Aide"));
     QAction* maj = aide->addAction(QStringLiteral("Rechercher les mises à jour…"));
@@ -1286,10 +1345,10 @@ void MainWindow::onFolders(const QJsonArray& folders) {
 void MainWindow::updateLibraryPanel() {
     // morfPhoto sans bloc `library` (version anterieure a 0.19.0) : rien a montrer.
     if (!m_libHasBlock) {
-        m_libBox->setVisible(false);
+        setLibraryTabVisible(false);
         return;
     }
-    m_libBox->setVisible(true);
+    setLibraryTabVisible(true);
     if (!m_libStatus.value(QStringLiteral("enabled")).toBool()) {
         m_libSummary->setText(QStringLiteral(
             "Bibliothèque éteinte. Pour lire la note, les étiquettes et les mots-clés posés par darktable, "
@@ -1329,9 +1388,11 @@ void MainWindow::updateLibraryPanel() {
     // encore affiche (0), d'ou une table trop courte qui passait sous le pied de page.
     m_libTable->resizeRowsToContents();
     m_libTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_libTable->setFixedHeight(m_libTable->horizontalHeader()->sizeHint().height()
-                               + m_libTable->verticalHeader()->length()
-                               + 2 * m_libTable->frameWidth() + 4);
+    // Hauteur MAXIMALE (pas fixe) : la table prend sa hauteur naturelle quand il y a la place et
+    // se comprime sinon, sans jamais passer sous le pied de page.
+    m_libTable->setMaximumHeight(m_libTable->horizontalHeader()->sizeHint().height()
+                                 + m_libTable->verticalHeader()->length()
+                                 + 2 * m_libTable->frameWidth() + 4);
 
     // Detail du rapport : photos sans sidecar, sidecars illisibles.
     QStringList foot;

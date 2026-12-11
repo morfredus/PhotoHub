@@ -2,7 +2,7 @@
 
 *Lire dans une autre langue : [English](README.md) · **Français** (ce document).*
 
-[![Version](https://img.shields.io/badge/version-0.23.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.24.0-blue)](CHANGELOG.md)
 ![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
 ![Qt](https://img.shields.io/badge/Qt-6-41CD52?logo=qt)
 ![Build](https://img.shields.io/badge/CMake-3.21+-064F8C?logo=cmake)
@@ -92,6 +92,7 @@ barre disparaît, comme bilan.
 ## Ce qu'il fait
 
 - **Découvre morfPhoto** par capacité sur le réseau local (heartbeats UDP).
+- **Disposition de la fenêtre** : les chiffres de la photothèque en haut, le bloc d'indexation en bas, et entre les deux deux onglets, **Sidecars** (affiché seulement quand morfPhoto lit la bibliothèque) et **Dossiers surveillés**. Chaque colonne des tableaux se redimensionne à la souris, et un double-clic sur un séparateur ajuste la colonne à son contenu. Un bouton **Quitter** se trouve en haut à droite.
 - **Gère les dossiers surveillés** : déclarer un dossier, l'activer/désactiver, le
   retirer (retrait doux qui conserve l'historique - les fichiers passent absents,
   jamais supprimés).
