@@ -3,6 +3,13 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.25.0] - 2026-12-20
+
+### Added
+
+- Indexing panel: the time left, as in the Sillage application ("about 4 min left"). morfPhoto computes it from the pace of the last minute and sends it in `/api/v1/index/status` (`progress.eta_seconds`); nothing is shown at the start, while the pace is unknown. The panel also names the phase when it is not the reading itself (counting the photos, reading the sidecars).
+- Indexing panel: a warning line when morfPhoto reports that the catalogue was read with fewer details than the engine reads now (`needs_reindex`), proposing the full reindex. It disappears once a full pass has run.
+
 ## [0.24.1] - 2026-12-11
 
 ### Added
