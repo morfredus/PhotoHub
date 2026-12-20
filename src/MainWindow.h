@@ -73,6 +73,7 @@ private slots:
     void showRemovedFoldersDialog();         // Fichier > Dossiers retirés...
     void openAnalyticsClicked();
     void showContextDialog();                // Contextes photographiques (qualification)
+    void showWatchDialog();
     void showMappingsDialog();               // Fichier > Mappage de chemins...
     void showApiKeyDialog(bool refused);     // Fichier > Cle d'API de ce morfPhoto...
     void checkSourcesHealth();               // bandeau si une source SMB est injoignable
@@ -153,6 +154,8 @@ private:
     QPushButton*  m_purgeBtn;         // Supprimer des données…
     QPushButton*  m_indexIncrBtn;
     QPushButton*  m_indexFullBtn;
+    QPushButton*  m_watchBtn = nullptr;   // « Fréquence… » : cadence de l'indexation automatique
+    QJsonObject   m_watch;                // dernier bloc `watch` reçu de morfPhoto
     QPushButton*  m_contextsBtn;      // Contextes photographiques…
     QPushButton*  m_analyticsBtn;
     QLabel*       m_indexLabel;

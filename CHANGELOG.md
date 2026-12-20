@@ -3,6 +3,12 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.26.0] - 2026-12-20
+
+### Added
+
+- **"Fréquence…" button** in the Indexation box: changes how often morfPhoto indexes by itself (every 15 min, 30 min, hour, 6 hours, day, a custom number of minutes), switches it off, or goes back to the value of the server configuration. morfPhoto keeps the setting in its own state folder, so it works on any system it runs on (morfPhoto 0.30.0).
+
 ## [0.25.0] - 2026-12-20
 
 ### Added

@@ -52,6 +52,10 @@ public:
     void removeFolder(int folderId);
     void restoreFolder(int folderId);                  // annule un retrait doux
     void triggerIndex(const QString& mode);            // "incremental" | "full"
+    // Cadence de l'indexation automatique, gardee par morfPhoto (valable sur tout systeme ou il tourne) :
+    // `ms` = 0 coupe l'automatique, une valeur positive regle la cadence, ms < 0 revient a la configuration.
+    void setWatchInterval(qint64 ms, std::function<void(bool ok, const QString& message)> cb = {},
+                          const QObject* ctx = nullptr);
     // Lance une indexation ("incremental" | "full") PUIS attend la fin de la passe
     // avant de rappeler `cb`. Sonde /api/v1/index/status jusqu'a idle + nouvel id de
     // passe (une passe cree toujours une ligne, meme vide : l'id qui augmente = passe

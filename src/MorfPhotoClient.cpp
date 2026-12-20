@@ -294,6 +294,20 @@ void MorfPhotoClient::triggerIndex(const QString& mode) {
     });
 }
 
+void MorfPhotoClient::setWatchInterval(qint64 ms, std::function<void(bool, const QString&)> cb,
+                                       const QObject* ctx) {
+    const QJsonValue v = ms < 0 ? QJsonValue(QJsonValue::Null) : QJsonValue(static_cast<double>(ms));
+    const QByteArray body = QJsonDocument(QJsonObject{{"watch", QJsonObject{{"interval_ms", v}}}})
+                                .toJson(QJsonDocument::Compact);
+    send("POST", QStringLiteral("/api/v1/settings"), body, [this, cb](int s, const QJsonDocument& d) {
+        const bool ok = (s == 200);
+        const QString msg = ok ? QStringLiteral("Cadence d'indexation enregistrée.") : errorText(d, s);
+        emit actionResult(ok, msg);
+        if (ok) refreshAll();
+        if (cb) cb(ok, msg);
+    }, 8000, false, ctx);
+}
+
 void MorfPhotoClient::reindexAndWait(const QString& mode,
                                     std::function<void(bool, const QString&)> cb,
                                     const QObject* ctx) {

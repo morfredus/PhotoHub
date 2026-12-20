@@ -12,6 +12,7 @@
 
 #include <QWidget>
 #include <QComboBox>
+#include <QSpinBox>
 #include <QLabel>
 #include <QTableWidget>
 #include <QTabWidget>
@@ -322,6 +323,9 @@ void MainWindow::buildUi() {
     m_indexFullBtn = new QPushButton(QStringLiteral("Réindexer (complet)"));
     iBtns->addWidget(m_indexIncrBtn);
     iBtns->addWidget(m_indexFullBtn);
+    m_watchBtn = new QPushButton(QStringLiteral("Fréquence…"));
+    m_watchBtn->setToolTip(QStringLiteral("Modifier la fréquence de l'indexation automatique de morfPhoto, ou la couper"));
+    iBtns->addWidget(m_watchBtn);
     iBtns->addStretch(1);
     iLayout->addLayout(iBtns);
     m_indexLabel = new QLabel(QStringLiteral("-"));
@@ -340,6 +344,7 @@ void MainWindow::buildUi() {
     root->addWidget(index);
     connect(m_indexIncrBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("incremental")); });
     connect(m_indexFullBtn, &QPushButton::clicked, this, [this]() { m_client->triggerIndex(QStringLiteral("full")); });
+    connect(m_watchBtn, &QPushButton::clicked, this, &MainWindow::showWatchDialog);
 
     setCentralWidget(central);
     statusBar()->showMessage(QStringLiteral("Recherche de morfPhoto sur le réseau…"));
@@ -385,6 +390,74 @@ void MainWindow::changeEvent(QEvent* e) {
     QMainWindow::changeEvent(e);
     if (m_exitBtn && (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange))
         m_exitBtn->setIcon(makeExitIcon());
+}
+
+// Cadence de l'indexation automatique. Le reglage est garde par morfPhoto dans son dossier d'etat : il
+// vaut sur tout systeme ou le service tourne et survit au redemarrage ; PhotoHub ne stocke rien.
+void MainWindow::showWatchDialog() {
+    if (!m_client->hasBase()) return;
+    const qint64 cur = static_cast<qint64>(m_watch.value(QStringLiteral("interval_ms")).toDouble());
+    const qint64 cfg = static_cast<qint64>(m_watch.value(QStringLiteral("config_interval_ms")).toDouble());
+    const bool overridden = m_watch.value(QStringLiteral("overridden")).toBool();
+    const auto every = [](qint64 ms) {
+        if (ms <= 0) return QStringLiteral("désactivée");
+        if (ms % 86400000 == 0) return ms == 86400000 ? QStringLiteral("une fois par jour") : QStringLiteral("tous les %1 jours").arg(ms / 86400000);
+        if (ms % 3600000 == 0)  return QStringLiteral("toutes les %1 h").arg(ms / 3600000);
+        return QStringLiteral("toutes les %1 min").arg(ms / 60000);
+    };
+
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Fréquence de l'indexation automatique"));
+    auto* lay = new QVBoxLayout(&dlg);
+    lay->addWidget(new QLabel(QStringLiteral(
+        "morfPhoto repasse sur les dossiers suivis à cette cadence pour garder le catalogue à jour. "
+        "Une passe ne relit que ce qui a changé. Désactivée, l'indexation ne se fait qu'à la demande "
+        "(boutons ci-dessus).")));
+    static_cast<QLabel*>(lay->itemAt(0)->widget())->setWordWrap(true);
+    auto* combo = new QComboBox;
+    const struct { const char* label; qint64 ms; } presets[] = {
+        {"Désactivée (à la demande seulement)", 0}, {"Toutes les 15 minutes", 900000},
+        {"Toutes les 30 minutes", 1800000}, {"Toutes les heures", 3600000},
+        {"Toutes les 6 heures", 21600000}, {"Une fois par jour", 86400000}};
+    for (const auto& p : presets) combo->addItem(QString::fromUtf8(p.label), p.ms);
+    combo->addItem(QStringLiteral("Personnalisée…"), qint64(-2));
+    combo->addItem(QStringLiteral("Valeur de la configuration du serveur (%1)").arg(every(cfg)), qint64(-1));
+    lay->addWidget(combo);
+    auto* minutesRow = new QWidget;
+    auto* mLay = new QHBoxLayout(minutesRow);
+    mLay->setContentsMargins(0, 0, 0, 0);
+    mLay->addWidget(new QLabel(QStringLiteral("Toutes les")));
+    auto* minutes = new QSpinBox;
+    const qint64 minMs = static_cast<qint64>(m_watch.value(QStringLiteral("min_ms")).toDouble(60000));
+    const qint64 maxMs = static_cast<qint64>(m_watch.value(QStringLiteral("max_ms")).toDouble(604800000));
+    minutes->setRange(int(minMs / 60000), int(maxMs / 60000));
+    minutes->setSuffix(QStringLiteral(" min"));
+    minutes->setValue(cur > 0 ? int(cur / 60000) : 60);
+    mLay->addWidget(minutes);
+    mLay->addStretch(1);
+    lay->addWidget(minutesRow);
+    auto* info = new QLabel(QStringLiteral("Actuellement : %1%2.").arg(every(cur),
+        overridden ? QStringLiteral(" (réglage fait depuis un client)") : QStringLiteral(" (configuration du serveur)")));
+    info->setWordWrap(true);
+    lay->addWidget(info);
+    auto* box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    lay->addWidget(box);
+    connect(box, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+
+    // Preselection : le preset egal a la cadence courante, sinon « Personnalisee ».
+    int sel = -1;
+    for (int i = 0; i < combo->count(); ++i)
+        if (combo->itemData(i).toLongLong() == cur) { sel = i; break; }
+    if (sel < 0) sel = combo->findData(qint64(-2));
+    combo->setCurrentIndex(sel);
+    const auto sync = [=]() { minutesRow->setVisible(combo->currentData().toLongLong() == -2); };
+    connect(combo, &QComboBox::currentIndexChanged, &dlg, sync);
+    sync();
+    if (dlg.exec() != QDialog::Accepted) return;
+    qint64 ms = combo->currentData().toLongLong();
+    if (ms == -2) ms = qint64(minutes->value()) * 60000;
+    m_client->setWatchInterval(ms);   // -1 = revenir a la configuration ; le resultat s'affiche en barre d'etat
 }
 
 void MainWindow::buildMenu() {
@@ -1644,6 +1717,7 @@ void MainWindow::onIndexStatus(const QJsonObject& status) {
     // d'un coup d'œil si une passe de fond tourne, et à quelle fréquence, ou si tout
     // se fait à la demande. Le bouton « indexer les changements » reste la voie manuelle.
     const QJsonObject watch = status.value(QStringLiteral("watch")).toObject();
+    m_watch = watch;
     QString autoTxt;
     if (watch.contains(QStringLiteral("auto"))) {
         if (!watch.value(QStringLiteral("auto")).toBool()) {
