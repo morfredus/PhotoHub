@@ -327,6 +327,12 @@ void MainWindow::buildUi() {
     m_indexLabel = new QLabel(QStringLiteral("-"));
     m_indexLabel->setWordWrap(true);
     iLayout->addWidget(m_indexLabel);
+    // Annonce de morfPhoto : le catalogue a été lu avec moins de détails que ce que le moteur sait lire maintenant.
+    m_reindexHint = new QLabel;
+    m_reindexHint->setWordWrap(true);
+    m_reindexHint->setStyleSheet(QStringLiteral("color:#b45f06;font-weight:600"));
+    m_reindexHint->setVisible(false);
+    iLayout->addWidget(m_reindexHint);
     m_progress = new QProgressBar;
     m_progress->setVisible(false);
     m_progress->setTextVisible(true);
@@ -1546,8 +1552,27 @@ void MainWindow::showUnreadableSidecarsDialog() {
     }, this);
 }
 
+QString MainWindow::remainingText(qint64 seconds) {
+    if (seconds < 60) return QStringLiteral("moins d'une minute");
+    const qint64 minutes = (seconds + 30) / 60;
+    if (minutes < 60) return QStringLiteral("environ %1 min").arg(minutes);
+    return QStringLiteral("environ %1 h %2 min").arg(minutes / 60).arg(minutes % 60, 2, 10, QLatin1Char('0'));
+}
+
 void MainWindow::onIndexStatus(const QJsonObject& status) {
     const bool indexing = status.value(QStringLiteral("state")).toString() == QLatin1String("indexing");
+    // Réindexation conseillée : seulement hors passe (pendant une passe complète, elle est déjà en cours).
+    const QJsonObject re = status.value(QStringLiteral("needs_reindex")).toObject();
+    const bool reNeeded = !indexing && re.value(QStringLiteral("needed")).toBool();
+    m_reindexHint->setVisible(reNeeded);
+    if (reNeeded)
+        m_reindexHint->setText(QStringLiteral(
+            "Réindexation complète conseillée : les %1 photos ont été lues avec moins de détails que ce que "
+            "morfPhoto sait lire maintenant (niveau %2 sur %3). Les informations manquantes n'arrivent que par "
+            "une lecture complète, qui peut être longue ; le travail peut continuer pendant ce temps.")
+            .arg(QLocale().toString(re.value(QStringLiteral("photos")).toInt()))
+            .arg(re.value(QStringLiteral("read_level")).toInt())
+            .arg(re.value(QStringLiteral("required_level")).toInt()));
     // Bibliotheque : le bloc arrive a chaque rafraichissement ; le rapport detaille n'est
     // redemande qu'a la fin d'une passe (c'est la qu'il change).
     m_libHasBlock = status.contains(QStringLiteral("library"));
@@ -1593,6 +1618,15 @@ void MainWindow::onIndexStatus(const QJsonObject& status) {
         } else {
             txt += QStringLiteral(" · %1 photos traitées").arg(QLocale().toString(filesSeen));
         }
+        // Temps restant, calculé par morfPhoto sur l'allure de la dernière minute (absent au début).
+        const QString phase = prog.value(QStringLiteral("phase")).toString();
+        if (phase == QLatin1String("counting"))
+            txt = QStringLiteral("Comptage des photos…");
+        else if (phase == QLatin1String("library"))
+            txt += QStringLiteral(" · lecture des sidecars…");
+        const QJsonValue eta = prog.value(QStringLiteral("eta_seconds"));
+        if (eta.isDouble())
+            txt += QStringLiteral(" · %1 restantes").arg(remainingText(static_cast<qint64>(eta.toDouble())));
         m_indexLabel->setText(txt);
 
         m_progress->setTextVisible(true);

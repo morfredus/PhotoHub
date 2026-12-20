@@ -156,6 +156,8 @@ private:
     QPushButton*  m_contextsBtn;      // Contextes photographiques…
     QPushButton*  m_analyticsBtn;
     QLabel*       m_indexLabel;
+    QLabel*       m_reindexHint;   // « réindexation conseillée », visible hors passe
+    static QString remainingText(qint64 seconds);
     QProgressBar* m_progress;
     QLabel*       m_rootsLabel;
     QAction*      m_removedAction = nullptr;  // Fichier > Dossiers retirés (N)
