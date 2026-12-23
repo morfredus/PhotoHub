@@ -2,7 +2,7 @@
 
 *Read in another language: **English** (this document) · [Français](README.fr.md).*
 
-[![Version](https://img.shields.io/badge/version-0.26.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.27.0-blue)](CHANGELOG.md)
 ![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
 ![Qt](https://img.shields.io/badge/Qt-6-41CD52?logo=qt)
 ![Build](https://img.shields.io/badge/CMake-3.21+-064F8C?logo=cmake)
@@ -91,6 +91,9 @@ breakdown (known, added, errors) comes back when the bar disappears, as a summar
 - **Window layout**: the library figures sit on top, the indexing block at the bottom, and two tabs in between, **Sidecars** (shown only when morfPhoto reads the library) and **Watched folders**. Every table column resizes with the mouse, and a double click on a column separator fits the column to its content. A **Quit** button sits at the top right.
 - **Manages the watched folders**: declare a folder, enable/disable it, remove it
   (a soft retire that preserves history - files are marked missing, never deleted).
+- **Cleans up the catalogue** ("Dossiers" menu): purge the folders that are no longer
+  watched or have disappeared from the disk, delete data, list the unreadable files.
+  The photos on the disk are never touched.
 - **Drives indexing**: trigger an incremental or full pass and follow its state.
 - **Qualifies photographic days** ("Contextes photographiques…" button): declares,
   per directory, a **context** (session conditions) and a dominant **subject**, two

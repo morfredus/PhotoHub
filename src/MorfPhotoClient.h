@@ -100,6 +100,12 @@ public:
     // Purge DEFINITIVE (irreversible) selon une portee : scope = "folder" (value =
     // id), "year" (value = annee), "camera" (value = nom), "all" (value ignoree).
     void purge(const QString& scope, const QVariant& value);
+    // Dossiers avec l'etat du disque (`gone` : disparu), pour la purge. Sonde les disques cote
+    // serveur, donc a la demande seulement (morfPhoto 0.31.0 ; avant, `gone` est absent).
+    void fetchFoldersOnDisk(std::function<void(const QJsonArray&)> cb);
+    // Fichiers qu'ExifTool n'a pas pu lire : {total, truncated, items:[{path}]} ; objet vide si
+    // le morfPhoto est trop ancien (avant 0.31.0).
+    void fetchUnreadableFiles(std::function<void(const QJsonObject&)> cb);
     // Recuperations ponctuelles pour peupler le dialogue de suppression selective.
     void fetchYears(std::function<void(const QJsonArray&)> cb);
     void fetchCameras(std::function<void(const QJsonArray&)> cb);

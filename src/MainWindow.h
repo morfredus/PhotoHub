@@ -69,6 +69,11 @@ private slots:
     void editMediaClicked();                 // Support amovible : drapeau + libellé de volume
     void toggleAnalyticsExclusionClicked();  // Exclure / réintégrer des analyses
     void showUnreadableSidecarsDialog();     // Liste des sidecars illisibles (clic sur l'avertissement)
+    void showUnreadableFilesDialog();        // Dossiers > Fichiers illisibles...
+    void purgeUnwatchedClicked();            // Dossiers > Purger les dossiers non surveillés...
+    // Liste de fichiers du serveur avec leur chemin local (ouvrir, copier).
+    void showPathListDialog(const QString& title, const QString& head, const QJsonArray& items,
+                            const QString& column, const QString& nameKey, const QString& pathKey);
     void showPurgeDialog();                  // Supprimer des données (définitif, sélectif ou total)
     void showRemovedFoldersDialog();         // Fichier > Dossiers retirés...
     void openAnalyticsClicked();
@@ -163,7 +168,7 @@ private:
     static QString remainingText(qint64 seconds);
     QProgressBar* m_progress;
     QLabel*       m_rootsLabel;
-    QAction*      m_removedAction = nullptr;  // Fichier > Dossiers retirés (N)
+    QAction*      m_removedAction = nullptr;  // Dossiers > Dossiers retirés (N)
 
     QJsonArray  m_folders;         // dossiers ACTIFS, aligne sur les lignes du tableau
     QJsonArray  m_removedFolders;  // dossiers retires (retrait doux), fenetre separee

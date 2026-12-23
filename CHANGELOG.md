@@ -3,6 +3,16 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.27.0] - 2026-12-23
+
+### Added
+
+- **A "Dossiers" menu**, with what the Sillage engine now offers (morfPhoto 0.31.0):
+  - **Purger les dossiers non surveillés…** erases from morfPhoto the data of every folder that is no longer watched, then offers the folders that have disappeared from the disk, one confirmation each. The photos on the disk are not touched.
+  - **Fichiers illisibles…** lists the files that could not be read, with their local path (open, copy).
+  - **Supprimer des données…**, and **Dossiers retirés…**, moved from the "Fichier" menu.
+- The removed folders window can erase the data of one folder.
+
 ## [0.26.0] - 2026-12-20
 
 ### Added

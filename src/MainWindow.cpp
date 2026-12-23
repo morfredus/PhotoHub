@@ -468,9 +468,6 @@ void MainWindow::buildMenu() {
     connect(mappings, &QAction::triggered, this, &MainWindow::showMappingsDialog);
     QAction* apiKey = fichier->addAction(QStringLiteral("Clé d'API de ce morfPhoto…"));
     connect(apiKey, &QAction::triggered, this, [this] { showApiKeyDialog(false); });
-    m_removedAction = fichier->addAction(QStringLiteral("Dossiers retirés…"));
-    m_removedAction->setEnabled(false);   // activé dès qu'un dossier retiré existe
-    connect(m_removedAction, &QAction::triggered, this, &MainWindow::showRemovedFoldersDialog);
     fichier->addSeparator();
     QAction* quitter = fichier->addAction(QStringLiteral("Quitter"));
     quitter->setShortcut(QKeySequence::Quit);
@@ -492,6 +489,18 @@ void MainWindow::buildMenu() {
         "QToolButton:pressed { background:rgba(224,79,69,80); }"));
     connect(m_exitBtn, &QToolButton::clicked, qApp, &QApplication::quit);
     menuBar()->setCornerWidget(m_exitBtn, Qt::TopRightCorner);
+
+    QMenu* dossiers = menuBar()->addMenu(QStringLiteral("Dossiers"));
+    m_removedAction = dossiers->addAction(QStringLiteral("Dossiers retirés…"));
+    m_removedAction->setEnabled(false);   // activé dès qu'un dossier retiré existe
+    connect(m_removedAction, &QAction::triggered, this, &MainWindow::showRemovedFoldersDialog);
+    QAction* unreadable = dossiers->addAction(QStringLiteral("Fichiers illisibles…"));
+    connect(unreadable, &QAction::triggered, this, &MainWindow::showUnreadableFilesDialog);
+    dossiers->addSeparator();
+    QAction* purgeUnwatched = dossiers->addAction(QStringLiteral("Purger les dossiers non surveillés…"));
+    connect(purgeUnwatched, &QAction::triggered, this, &MainWindow::purgeUnwatchedClicked);
+    QAction* purgeData = dossiers->addAction(QStringLiteral("Supprimer des données…"));
+    connect(purgeData, &QAction::triggered, this, &MainWindow::showPurgeDialog);
 
     QMenu* aide = menuBar()->addMenu(QStringLiteral("Aide"));
     QAction* maj = aide->addAction(QStringLiteral("Rechercher les mises à jour…"));
@@ -1548,81 +1557,163 @@ void MainWindow::showUnreadableSidecarsDialog() {
                 QStringLiteral("Aucun sidecar illisible actuellement."));
             return;
         }
-        auto* dlg = new QDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setWindowTitle(QStringLiteral("Sidecars illisibles"));
-        dlg->resize(860, 440);
-        auto* lay = new QVBoxLayout(dlg);
         const int total = r.value(QStringLiteral("total")).toInt(items.size());
         QString head = QStringLiteral("%1 sidecar(s) illisible(s)").arg(total);
         if (r.value(QStringLiteral("truncated")).toBool())
             head += QStringLiteral(" (les %1 premiers affichés)").arg(items.size());
-        auto* hint = new QLabel(head + QStringLiteral(". Double-clic : ouvrir dans l'explorateur. "
-                                                       "Clic droit : copier le chemin."));
-        hint->setWordWrap(true);
-        lay->addWidget(hint);
-
-        auto* table = new QTableWidget(items.size(), 2, dlg);
-        table->setHorizontalHeaderLabels({QStringLiteral("Sidecar"), QStringLiteral("Chemin local")});
-        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-        table->horizontalHeader()->setStretchLastSection(true);
-        table->setColumnWidth(0, 240);
-        table->verticalHeader()->setVisible(false);
-        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-        table->setSelectionBehavior(QAbstractItemView::SelectRows);
-        table->setSelectionMode(QAbstractItemView::SingleSelection);
-        table->setContextMenuPolicy(Qt::CustomContextMenu);
-        for (int i = 0; i < items.size(); ++i) {
-            const QJsonObject o = items[i].toObject();
-            const QString server = o.value(QStringLiteral("sidecar_path")).toString();
-            // Chemin local d'apres les mappages ; sans mappage, le chemin serveur tel quel
-            // (juste si PhotoHub tourne sur la meme machine que morfPhoto).
-            QString local = photohub::serverToLocalPath(m_pathMappings, server);
-            const bool mapped = !local.isEmpty();
-            if (!mapped)
-                local = QDir::toNativeSeparators(server);
-            auto* name = new QTableWidgetItem(o.value(QStringLiteral("sidecar_name")).toString());
-            auto* path = new QTableWidgetItem(local);
-            path->setData(Qt::UserRole, server);          // chemin serveur d'origine
-            path->setToolTip(mapped ? local : QStringLiteral("%1\n(aucun mappage ne couvre ce chemin : "
-                                                              "voir Fichier > Mappage de chemins)").arg(server));
-            table->setItem(i, 0, name);
-            table->setItem(i, 1, path);
-        }
-        lay->addWidget(table, 1);
-        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dlg);
-        connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::close);
-        lay->addWidget(buttons);
-
-        auto localAt = [table](int row) {
-            return table->item(row, 1) ? table->item(row, 1)->text() : QString();
-        };
-        auto reveal = [this, localAt](int row) {
-            if (row < 0) return;
-            if (!revealInFileManager(localAt(row)))
-                statusBar()->showMessage(QStringLiteral("Chemin introuvable sur cette machine : configurer "
-                                                        "le mappage (Fichier > Mappage de chemins)."), 6000);
-        };
-        connect(table, &QTableWidget::cellDoubleClicked, dlg, [reveal](int row, int) { reveal(row); });
-        connect(table, &QTableWidget::customContextMenuRequested, dlg, [this, table, localAt, reveal](const QPoint& pos) {
-            const int row = table->rowAt(pos.y());
-            if (row < 0) return;
-            table->selectRow(row);
-            QMenu menu(table);
-            QAction* copyLocal  = menu.addAction(QStringLiteral("Copier le chemin local"));
-            QAction* copyServer = menu.addAction(QStringLiteral("Copier le chemin serveur"));
-            menu.addSeparator();
-            QAction* open = menu.addAction(QStringLiteral("Ouvrir dans l'explorateur"));
-            QAction* chosen = menu.exec(table->viewport()->mapToGlobal(pos));
-            if (chosen == copyLocal)
-                QGuiApplication::clipboard()->setText(localAt(row));
-            else if (chosen == copyServer)
-                QGuiApplication::clipboard()->setText(table->item(row, 1)->data(Qt::UserRole).toString());
-            else if (chosen == open)
-                reveal(row);
-        });
-        dlg->show();
+        showPathListDialog(QStringLiteral("Sidecars illisibles"), head, items, QStringLiteral("Sidecar"),
+                           QStringLiteral("sidecar_name"), QStringLiteral("sidecar_path"));
     }, this);
+}
+
+void MainWindow::showPathListDialog(const QString& title, const QString& head, const QJsonArray& items,
+                                    const QString& column, const QString& nameKey, const QString& pathKey) {
+    auto* dlg = new QDialog(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setWindowTitle(title);
+    dlg->resize(860, 440);
+    auto* lay = new QVBoxLayout(dlg);
+    auto* hint = new QLabel(head + QStringLiteral(". Double-clic : ouvrir dans l'explorateur. "
+                                                   "Clic droit : copier le chemin."));
+    hint->setWordWrap(true);
+    lay->addWidget(hint);
+
+    auto* table = new QTableWidget(items.size(), 2, dlg);
+    table->setHorizontalHeaderLabels({column, QStringLiteral("Chemin local")});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->setColumnWidth(0, 240);
+    table->verticalHeader()->setVisible(false);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setContextMenuPolicy(Qt::CustomContextMenu);
+    for (int i = 0; i < items.size(); ++i) {
+        const QJsonObject o = items[i].toObject();
+        const QString server = o.value(pathKey).toString();
+        // Chemin local d'apres les mappages ; sans mappage, le chemin serveur tel quel
+        // (juste si PhotoHub tourne sur la meme machine que morfPhoto).
+        QString local = photohub::serverToLocalPath(m_pathMappings, server);
+        const bool mapped = !local.isEmpty();
+        if (!mapped)
+            local = QDir::toNativeSeparators(server);
+        auto* name = new QTableWidgetItem(nameKey.isEmpty() ? QFileInfo(server).fileName()
+                                                             : o.value(nameKey).toString());
+        auto* path = new QTableWidgetItem(local);
+        path->setData(Qt::UserRole, server);          // chemin serveur d'origine
+        path->setToolTip(mapped ? local : QStringLiteral("%1\n(aucun mappage ne couvre ce chemin : "
+                                                          "voir Fichier > Mappage de chemins)").arg(server));
+        table->setItem(i, 0, name);
+        table->setItem(i, 1, path);
+    }
+    lay->addWidget(table, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dlg);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::close);
+    lay->addWidget(buttons);
+
+    auto localAt = [table](int row) {
+        return table->item(row, 1) ? table->item(row, 1)->text() : QString();
+    };
+    auto reveal = [this, localAt](int row) {
+        if (row < 0) return;
+        if (!revealInFileManager(localAt(row)))
+            statusBar()->showMessage(QStringLiteral("Chemin introuvable sur cette machine : configurer "
+                                                    "le mappage (Fichier > Mappage de chemins)."), 6000);
+    };
+    connect(table, &QTableWidget::cellDoubleClicked, dlg, [reveal](int row, int) { reveal(row); });
+    connect(table, &QTableWidget::customContextMenuRequested, dlg, [this, table, localAt, reveal](const QPoint& pos) {
+        const int row = table->rowAt(pos.y());
+        if (row < 0) return;
+        table->selectRow(row);
+        QMenu menu(table);
+        QAction* copyLocal  = menu.addAction(QStringLiteral("Copier le chemin local"));
+        QAction* copyServer = menu.addAction(QStringLiteral("Copier le chemin serveur"));
+        menu.addSeparator();
+        QAction* open = menu.addAction(QStringLiteral("Ouvrir dans l'explorateur"));
+        QAction* chosen = menu.exec(table->viewport()->mapToGlobal(pos));
+        if (chosen == copyLocal)
+            QGuiApplication::clipboard()->setText(localAt(row));
+        else if (chosen == copyServer)
+            QGuiApplication::clipboard()->setText(table->item(row, 1)->data(Qt::UserRole).toString());
+        else if (chosen == open)
+            reveal(row);
+    });
+    dlg->show();
+}
+
+void MainWindow::showUnreadableFilesDialog() {
+    if (!m_client->hasBase()) {
+        statusBar()->showMessage(QStringLiteral("Aucun morfPhoto sélectionné."), 4000);
+        return;
+    }
+    m_client->fetchUnreadableFiles([this](const QJsonObject& r) {
+        const QString title = QStringLiteral("Fichiers illisibles");
+        if (!r.contains(QStringLiteral("items"))) {
+            QMessageBox::information(this, title, QStringLiteral(
+                "La liste n'est pas disponible : mettre à jour morfPhoto en version 0.31.0 ou plus."));
+            return;
+        }
+        const QJsonArray items = r.value(QStringLiteral("items")).toArray();
+        if (items.isEmpty()) {
+            QMessageBox::information(this, title, QStringLiteral(
+                "Aucun fichier illisible. Après une mise à jour de morfPhoto, une réindexation "
+                "complète est nécessaire pour les repérer."));
+            return;
+        }
+        QString head = QStringLiteral("%1 fichier(s) illisible(s) : vides, abîmés ou qui ne sont pas des images")
+                           .arg(r.value(QStringLiteral("total")).toInt(items.size()));
+        if (r.value(QStringLiteral("truncated")).toBool())
+            head += QStringLiteral(" (les %1 premiers affichés)").arg(items.size());
+        showPathListDialog(title, head, items, QStringLiteral("Fichier"), QString(), QStringLiteral("path"));
+    });
+}
+
+// Les dossiers retirés d'un coup, puis les dossiers disparus du disque, une question chacun.
+// Rien n'est effacé avant la dernière réponse : Annuler laisse tout en place. « Non » est le
+// choix par défaut, une touche pressée trop vite ne doit rien effacer.
+void MainWindow::purgeUnwatchedClicked() {
+    if (!m_client->hasBase()) {
+        statusBar()->showMessage(QStringLiteral("Aucun morfPhoto sélectionné."), 4000);
+        return;
+    }
+    m_client->fetchFoldersOnDisk([this](const QJsonArray& folders) {
+        const QString title = QStringLiteral("Purger les dossiers non surveillés");
+        int removed = 0;
+        QList<QJsonObject> gone;
+        for (const QJsonValue& v : folders) {
+            const QJsonObject f = v.toObject();
+            if (!f.value(QStringLiteral("deleted_at")).isNull())
+                ++removed;
+            else if (f.value(QStringLiteral("gone")).toBool())
+                gone << f;
+        }
+        if (removed == 0 && gone.isEmpty()) {
+            QMessageBox::information(this, title, QStringLiteral(
+                "Aucun dossier retiré ni disparu du disque : rien à purger."));
+            return;
+        }
+        const bool purgeRemoved = removed > 0 && QMessageBox::warning(this, title, QStringLiteral(
+            "Effacer de morfPhoto les données des %1 dossier(s) non surveillé(s) ?\n\n"
+            "Cette action est irréversible : seule une nouvelle indexation les ferait revenir. "
+            "Les photos sur le disque ne sont pas touchées.").arg(removed),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+        QList<int> confirmed;
+        for (const QJsonObject& f : gone) {
+            const auto answer = QMessageBox::warning(this, title, QStringLiteral(
+                "%1 est introuvable sur le disque.\n\nS'il est sur une clé USB, un disque externe "
+                "ou un partage réseau non connecté, répondre Non.\n\nEffacer ses données ? Cette "
+                "action est irréversible.").arg(f.value(QStringLiteral("path")).toString()),
+                QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::No);
+            if (answer == QMessageBox::Cancel)
+                return;
+            if (answer == QMessageBox::Yes)
+                confirmed << f.value(QStringLiteral("id")).toInt();
+        }
+        if (purgeRemoved)
+            m_client->purge(QStringLiteral("removed"), QVariant());
+        for (int id : confirmed)
+            m_client->purge(QStringLiteral("folder"), id);
+    });
 }
 
 QString MainWindow::remainingText(qint64 seconds) {
@@ -2285,7 +2376,21 @@ void MainWindow::showRemovedFoldersDialog() {
     auto* restoreBtn = btns->addButton(QStringLiteral("Restaurer"), QDialogButtonBox::AcceptRole);
     btns->addButton(QStringLiteral("Fermer"), QDialogButtonBox::RejectRole);
     restoreBtn->setEnabled(table->rowCount() > 0);
+    auto* eraseBtn = btns->addButton(QStringLiteral("Supprimer les données…"), QDialogButtonBox::DestructiveRole);
+    eraseBtn->setEnabled(table->rowCount() > 0);
     layout->addWidget(btns);
+    connect(eraseBtn, &QPushButton::clicked, &dlg, [this, table, &dlg]() {
+        const int row = table->currentRow();
+        if (row < 0)
+            return;
+        if (QMessageBox::warning(&dlg, QStringLiteral("Suppression définitive"), QStringLiteral(
+                "Effacer de morfPhoto les données de %1 ?\n\nCette action est irréversible. "
+                "Les photos sur le disque ne sont pas touchées.").arg(table->item(row, 0)->text()),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+        m_client->purge(QStringLiteral("folder"), table->item(row, 0)->data(Qt::UserRole).toInt());
+        dlg.accept();
+    });
 
     connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     connect(restoreBtn, &QPushButton::clicked, &dlg, [this, table, &dlg]() {
