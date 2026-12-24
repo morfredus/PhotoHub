@@ -3,6 +3,13 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.27.1] - 2026-12-24
+
+### Changed
+
+- morfBeacon vendored 0.9.0: when the preferred `/status` port is taken, the application
+  listens on the first free one and announces it.
+
 ## [0.27.0] - 2026-12-23
 
 ### Added
