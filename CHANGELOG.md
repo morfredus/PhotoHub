@@ -3,6 +3,12 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.27.2] - 2026-12-26
+
+### Changed
+
+- morfUpdate vendored 0.12.0: the "new version" window is now in French, with a "Download for my system" button.
+
 ## [0.27.1] - 2026-12-24
 
 ### Changed

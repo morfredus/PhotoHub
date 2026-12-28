@@ -16,6 +16,7 @@
 #include <morfbeacon/IMetricsProvider.h>
 
 #include "MainWindow.h"
+#include "morfupdate/UpdateDialog.h"
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
@@ -23,6 +24,7 @@ int main(int argc, char** argv) {
     QApplication::setApplicationVersion(QStringLiteral(PHOTOHUB_VERSION));
     app.setWindowIcon(QIcon(QStringLiteral(":/app.ico")));
 
+    morfupdate::installFrenchTranslation();
     photohub::MainWindow window;
     window.show();
 
